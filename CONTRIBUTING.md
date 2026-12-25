@@ -16,7 +16,7 @@ Quit an installed dock first: only one can run at a time.
 
 ## Before you open a pull request
 
-These also run on every pull request:
+These also run on every pull request, with the Rust version named in [`ci.yml`](.github/workflows/ci.yml). A newer one may show extra lints:
 
 ```powershell
 cargo fmt --check
