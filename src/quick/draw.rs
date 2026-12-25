@@ -158,7 +158,7 @@ impl Panel {
         );
         self.level(SOUND_Y, sound.map(|v| v.0), muted, s.volume == Read::Waiting, Zone::Volume);
 
-        let [power, gear] = foot();
+        let [power, tray, gear] = foot();
         b.card(self.at(power), 0.0, false);
         if let Some((p, plugged)) = s.battery {
             let (x, y) = self.spot(power[0] + SWITCH.0, power[1] + LINE_H / 2.0);
@@ -173,8 +173,10 @@ impl Panel {
         } else {
             c.text("Plugged in", &c.head, self.at([power[0] + 20.0, power[1], 160.0, LINE_H]), b.ink(1.0));
         }
-        b.card(self.at(gear), self.lit(Zone::Settings), self.focus == Some(Zone::Settings));
-        c.text("\u{E713}", &c.glyph, self.at(gear), b.ink(0.95));
+        for (at, glyph, zone) in [(tray, "\u{E70E}", Zone::Tray), (gear, "\u{E713}", Zone::Settings)] {
+            b.card(self.at(at), self.lit(zone), self.focus == Some(zone));
+            c.text(glyph, &c.glyph, self.at(at), b.ink(0.95));
+        }
     }
 
     /// Warnings: amber, darker on a light panel.
@@ -194,7 +196,9 @@ impl Panel {
         b.card(self.at([ds::EDGE, LIST_CARD, W - 2.0 * ds::EDGE, H - ds::EDGE - LIST_CARD]), 0.0, false);
         self.circle([ds::EDGE + 8.0, ds::EDGE + 8.0, 28.0, 28.0], '\u{E72B}', Zone::Back);
         self.circle([W - ds::EDGE - 36.0, ds::EDGE + 8.0, 28.0, 28.0], '\u{E713}', Zone::Foot);
-        let title = if !wifi {
+        let title = if self.list == Page::Tray {
+            "Background apps"
+        } else if !wifi {
             "Bluetooth"
         } else if st.saved_only {
             "Saved networks"
@@ -208,6 +212,13 @@ impl Panel {
                 (_, Read::Waiting) => "Looking for networks…",
                 (_, Read::Missing) => "Windows could not list networks",
                 (_, Read::Got(l)) if l.is_empty() => "No networks found",
+                _ => "",
+            }
+        } else if self.list == Page::Tray {
+            match &st.tray {
+                Read::Waiting => "Looking for apps…",
+                Read::Missing => "Windows could not list them",
+                Read::Got(l) if l.is_empty() => "No apps in the background",
                 _ => "",
             }
         } else if st.bluetooth == Read::Got(false) {
@@ -231,6 +242,12 @@ impl Panel {
             let (gx, gy) = self.spot(PAD + 22.0, y + ROW / 2.0);
             if r.live {
                 b.circle(gx, gy, 14.0, r.glyph, 1.0, 0.0, 1.0);
+            } else if let Some((_, art)) = self.art.iter().find(|a| a.0 == r.key) {
+                c.image(
+                    art,
+                    self.at([PAD + 22.0 - TRAY_ICON / 2.0, y + (ROW - TRAY_ICON) / 2.0, TRAY_ICON, TRAY_ICON]),
+                    self.fade.get(),
+                );
             } else {
                 c.text(&r.glyph.to_string(), &c.glyph, self.at([PAD + 5.0, y, 34.0, ROW]), self.ink(0.85));
             }
@@ -252,7 +269,7 @@ impl Panel {
                     c.dot(x, dy, (1.5 + 0.7 * beat) * k, self.ink(0.35 + 0.65 * beat));
                 }
             } else {
-                let more = !r.buttons.is_empty() && r.field.is_none();
+                let more = r.has_more();
                 if more {
                     let m = [W - PAD - 33.0, y + 7.0, 28.0, ROW - 14.0];
                     let hot = if self.focus == Some(Zone::More(n)) { 1.0 } else { self.lit(Zone::More(n)) };

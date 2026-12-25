@@ -69,7 +69,7 @@ impl Panel {
         EVENTS.take();
         let raw = h.0 as isize;
         let shared = Arc::new(Mutex::new(State::default()));
-        let work = controls::start(shared.clone(), move || {
+        let work = controls::start(shared.clone(), (TRAY_ICON * self.place.scale).round() as usize, move || {
             let _ = PostMessageW(Some(HWND(raw as *mut _)), WM_CHANGED, WPARAM(0), LPARAM(0));
         });
         // The quick readings arrive within a few frames: open with them rather than without.

@@ -41,6 +41,7 @@ Window procedures only record events. The loops act on them, so nested message l
 
 - **Taskbar** (`system/taskbar.rs`): hidden and set to auto-hide so it reserves no space. The user's own setting is written to a file first, so it survives a crash.
 - **Notifications** (`system/notify.rs`): read through `UserNotificationListener` when Windows opens its pop-up, which is moved off the screen. Buttons of calls and alarms are pressed in the real pop-up through UI Automation.
+- **System tray** (`system/tray.rs`): the registry says which icons exist and UI Automation what they are called, which works while the taskbar is hidden. Clicks are the messages Explorer would send. Their numbers are found by reading Explorer's memory, checked field by field, with UI Automation as the fallback.
 - **Switching desktops** (`dock/still.rs`): Windows slides pictures of whole desktops. The dock steps aside and a stand-in lies on top until they stop.
 - **Lid** (`lid/`): a black window covers the screen when the lid shuts. The graphics load behind it and are released after the animation.
 

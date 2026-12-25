@@ -30,6 +30,7 @@ pub enum Page {
     Main,
     Networks,
     Devices,
+    Tray,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -42,6 +43,7 @@ pub enum Zone {
     Mute,
     Volume,
     Output,
+    Tray,
     Settings,
     Back,
     Row(usize),
@@ -76,6 +78,9 @@ pub enum Do {
     Cancel,
     Yes,
     No,
+    /// What a left and a right click on a tray icon do.
+    Press,
+    Menu,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -91,6 +96,8 @@ pub struct Row {
     pub(super) mark: Option<char>,
     pub(super) tap: Do,
     pub(super) buttons: Vec<(Do, String)>,
+    /// The dots bring up the app's own menu.
+    pub(super) menu: bool,
     /// Shows a text field with this written in it while empty.
     pub(super) field: Option<&'static str>,
 }
@@ -111,6 +118,10 @@ pub(super) const FIELD_H: f32 = 82.0;
 pub(super) const BUTTONS_H: f32 = 42.0;
 
 impl Row {
+    pub(super) fn has_more(&self) -> bool {
+        (self.menu || !self.buttons.is_empty()) && self.field.is_none() && !self.busy
+    }
+
     /// Height of what opens below the row.
     pub(super) fn below(&self) -> f32 {
         if self.field.is_some() {
@@ -129,6 +140,7 @@ pub fn rows(page: Page, s: &State, ui: &Ui) -> Vec<Row> {
         Page::Main => vec![],
         Page::Networks => network_rows(s, ui),
         Page::Devices => device_rows(s, ui),
+        Page::Tray => tray_rows(s),
     };
     for r in &mut out {
         if let Some((_, said, _)) = ui.told.as_ref().filter(|t| t.0 == r.key) {
@@ -312,6 +324,18 @@ pub(super) fn device_rows(s: &State, ui: &Ui) -> Vec<Row> {
     out
 }
 
+pub(super) fn tray_rows(s: &State) -> Vec<Row> {
+    let row = |t: &TrayIcon| Row {
+        key: t.id.clone(),
+        glyph: '\u{E71D}',
+        name: t.name.clone(),
+        tap: Do::Press,
+        menu: true,
+        ..Default::default()
+    };
+    s.tray.got().into_iter().flat_map(|l| l.iter()).map(row).collect()
+}
+
 pub(super) fn tile(n: usize) -> Box4 {
     [ds::EDGE + n as f32 * (TILE_W + ds::GAP), ds::EDGE, TILE_W, ds::CARD_H]
 }
@@ -321,10 +345,10 @@ pub(super) fn level(y: f32) -> Box4 {
     [ds::EDGE, y, W - 2.0 * ds::EDGE, ds::CARD_H]
 }
 
-/// The two cards at the bottom: battery and settings.
-pub(super) fn foot() -> [Box4; 2] {
-    let w = W - 2.0 * ds::EDGE - ds::GAP - LINE_H;
-    [[ds::EDGE, FOOT_Y, w, LINE_H], [ds::EDGE + w + ds::GAP, FOOT_Y, LINE_H, LINE_H]]
+/// The cards at the bottom: battery, tray icons and settings.
+pub(super) fn foot() -> [Box4; 3] {
+    let end = |n: f32| [W - ds::EDGE - n * LINE_H - (n - 1.0) * ds::GAP, FOOT_Y, LINE_H, LINE_H];
+    [[ds::EDGE, FOOT_Y, end(2.0)[0] - ds::GAP - ds::EDGE, LINE_H], end(2.0), end(1.0)]
 }
 
 /// The round switch in a tile. Only the circle itself switches; the rest of the tile leads to more.
@@ -370,7 +394,7 @@ pub fn zones(page: Page, s: &State, list: &[Placed], scroll: f32) -> Vec<(Zone, 
             let y = LIST_Y + y - scroll;
             let mut add = |zone, b| z.extend(visible(b).map(|b| (zone, b)));
             add(Zone::Row(n), [PAD, y, W - 2.0 * PAD, ROW]);
-            if !r.buttons.is_empty() && r.field.is_none() && !r.busy {
+            if r.has_more() {
                 add(Zone::More(n), [W - PAD - 36.0, y, 36.0, ROW]);
             }
             // What opens can be used once it is fully open.
@@ -405,7 +429,8 @@ pub fn zones(page: Page, s: &State, list: &[Placed], scroll: f32) -> Vec<(Zone, 
         z.push((Zone::Volume, bar(SOUND_Y)));
     }
     z.push((Zone::Output, [TRACK.0 - 6.0, SOUND_Y + 6.0, TRACK.1 - TRACK.0 + 12.0, 22.0]));
-    z.push((Zone::Settings, foot()[1]));
+    z.push((Zone::Tray, foot()[1]));
+    z.push((Zone::Settings, foot()[2]));
     z
 }
 

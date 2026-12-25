@@ -14,6 +14,7 @@ mod window;
 
 use crate::system::bluetooth::{Bt, Kind, Question};
 use crate::system::controls::{self, Attempt, Phase, Read, Sound, State, Workers};
+use crate::system::tray::{Tray, TrayIcon};
 use crate::system::wifi::{self, Auth, Net, Network, Reach, Secret};
 use crate::ui::design::{self as ds, Brush, Look};
 use crate::ui::intro;
@@ -28,6 +29,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use windows::core::{w, Result};
 use windows::Win32::Foundation::*;
+use windows::Win32::Graphics::Direct2D::ID2D1Bitmap;
 use windows::Win32::Graphics::Dwm::DwmFlush;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::GetCurrentThreadId;
@@ -102,6 +104,7 @@ enum Ev {
     Leave,
     Down(f32, f32),
     Up(f32, f32),
+    Right(f32, f32),
     Wheel(i32),
     Key(VIRTUAL_KEY),
     Char(char),
@@ -133,6 +136,7 @@ extern "system" fn wndproc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
             let _ = unsafe { ReleaseCapture() };
             Ev::Up(x, y)
         }
+        WM_RBUTTONUP => Ev::Right(x, y),
         WM_MOUSEWHEEL => Ev::Wheel((wp.0 >> 16) as u16 as i16 as i32),
         WM_KEYDOWN => Ev::Key(VIRTUAL_KEY(wp.0 as u16)),
         WM_CHAR => Ev::Char(char::from_u32(wp.0 as u32).unwrap_or('\0')),
@@ -145,6 +149,7 @@ extern "system" fn wndproc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     LRESULT(0)
 }
 
+const TRAY_ICON: f32 = 20.0;
 const EDGE: f32 = 18.0; // transparent margin that holds the shadow
 /// How long Windows may take to switch a radio before the panel shows what it really is.
 const PATIENCE: Duration = Duration::from_secs(6);
@@ -168,6 +173,8 @@ pub struct Panel {
     before: HWND,
     heights: Vec<(String, f32)>,
     spark: Option<Spark>,
+    /// The pictures of the tray icons, by row.
+    art: Vec<(String, ID2D1Bitmap)>,
     clock: Instant,
     scroll: f32,
     hot: Option<Zone>,
@@ -230,6 +237,7 @@ impl Panel {
             before: HWND::default(),
             heights: vec![],
             spark: None,
+            art: vec![],
             clock: Instant::now(),
             scroll: 0.0,
             hot: None,
@@ -417,6 +425,13 @@ impl Panel {
             }
         }
         let old = std::mem::replace(&mut self.state, new);
+        if old.tray != self.state.tray {
+            let art = |t: &TrayIcon| {
+                let p = t.picture.as_ref()?;
+                Some((t.id.clone(), self.canvas.picture(&p.px, p.size as i32, p.size as i32)?))
+            };
+            self.art = self.state.tray.got().into_iter().flat_map(|l| l.iter()).filter_map(art).collect();
+        }
         let ended = |old: &Option<Attempt>, new: &Option<Attempt>| {
             new.clone().filter(|n| old.as_ref() != Some(n) && n.phase != Phase::Busy)
         };

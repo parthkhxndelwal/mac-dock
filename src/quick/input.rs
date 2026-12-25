@@ -55,6 +55,10 @@ impl Panel {
                 let _ = work.net.send(Net::List);
             }
             Zone::BluetoothMore => self.show_page(Page::Devices),
+            Zone::Tray => {
+                self.show_page(Page::Tray);
+                let _ = work.tray.send(Tray::List);
+            }
             Zone::Back => self.show_page(Page::Main),
             Zone::Row(n) => {
                 let Some(r) = self.rows().into_iter().nth(n) else { return false };
@@ -62,7 +66,7 @@ impl Panel {
             }
             Zone::More(n) => {
                 let Some(r) = self.rows().into_iter().nth(n) else { return false };
-                return self.perform(Do::Expand, r.key, work);
+                return self.perform(if r.menu { Do::Menu } else { Do::Expand }, r.key, work);
             }
             Zone::Button(n, b) => {
                 let Some(r) = self.rows().into_iter().nth(n) else { return false };
@@ -72,10 +76,10 @@ impl Panel {
             Zone::Field(_) => self.keyboard(true),
             Zone::Eye(_) => self.reveal = !self.reveal,
             Zone::Foot => {
-                return page(if self.page == Page::Networks {
-                    "ms-settings:network-wifi"
-                } else {
-                    "ms-settings:bluetooth"
+                return page(match self.page {
+                    Page::Networks => "ms-settings:network-wifi",
+                    Page::Tray => "ms-settings:taskbar",
+                    _ => "ms-settings:bluetooth",
                 })
             }
             Zone::Mute => {
@@ -190,6 +194,16 @@ impl Panel {
             }
             Do::Yes => _ = work.bt.send(Bt::Answer(Some(String::new()))),
             Do::No => _ = work.bt.send(Bt::Answer(None)),
+            Do::Press => {
+                let _ = work.tray.send(Tray::Press(key));
+                return true;
+            }
+            // The panel stays until the menu takes over, as Windows' own does.
+            Do::Menu => {
+                let mut p = POINT::default();
+                let _ = unsafe { GetCursorPos(&mut p) };
+                let _ = work.tray.send(Tray::Menu(key, (p.x, p.y)));
+            }
         }
         false
     }
@@ -309,13 +323,21 @@ impl Panel {
                     return self.act(now.unwrap(), work);
                 }
             }
+            Ev::Right(x, y) => {
+                let (x, y) = self.dips(x, y);
+                if let Some(Zone::Row(n) | Zone::More(n)) = hit(&self.zones(), x, y) {
+                    if self.rows()[n].menu {
+                        return self.act(Zone::More(n), work);
+                    }
+                }
+            }
             Ev::Wheel(d) => {
                 self.wheel += d;
                 let notches = self.wheel / 120;
                 self.wheel -= notches * 120;
                 if notches != 0 {
                     match self.page {
-                        Page::Networks | Page::Devices => {
+                        Page::Networks | Page::Devices | Page::Tray => {
                             self.scroll_to =
                                 (self.scroll_to - notches as f32 * ROW * 1.5).clamp(0.0, self.max_scroll());
                             self.hot = None;

@@ -3,6 +3,7 @@
 //! Everything here runs on worker threads that live only while the panel is open.
 
 use crate::system::bluetooth::{Bt, Device, Question};
+use crate::system::tray::{Tray, TrayIcon};
 use crate::system::wifi::{Net, Network, Reach};
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
@@ -81,6 +82,7 @@ pub struct State {
     pub volume: Read<(u8, bool)>, // percent, muted
     pub output: Option<String>,
     pub battery: Option<(u8, bool)>, // percent, plugged in
+    pub tray: Read<Arc<Vec<TrayIcon>>>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -95,6 +97,7 @@ pub struct Workers {
     pub light: Sender<u8>,
     pub net: Sender<Net>,
     pub bt: Sender<Bt>,
+    pub tray: Sender<Tray>,
 }
 
 impl Drop for Workers {
@@ -106,11 +109,13 @@ impl Drop for Workers {
 
 pub type Shared = Arc<Mutex<State>>;
 
-pub fn start(state: Shared, changed: impl Fn() + Send + Clone + 'static) -> Workers {
+/// `icon_px`: how large the pictures of tray icons should be.
+pub fn start(state: Shared, icon_px: usize, changed: impl Fn() + Send + Clone + 'static) -> Workers {
     let (sound, a) = channel();
     let (light, b) = channel();
     let (net, c) = channel();
     let (bt, d) = channel();
+    let (tray, e) = channel();
     let update = move |f: &mut dyn FnMut(&mut State)| {
         let mut s = state.lock().unwrap();
         let before = s.clone();
@@ -121,7 +126,7 @@ pub fn start(state: Shared, changed: impl Fn() + Send + Clone + 'static) -> Work
             changed();
         }
     };
-    let (u1, u2, u3) = (update.clone(), update.clone(), update.clone());
+    let (u1, u2, u3, u4) = (update.clone(), update.clone(), update.clone(), update.clone());
     let (net_tx, bt_tx) = (net.clone(), bt.clone());
     let com = || unsafe {
         let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
@@ -142,7 +147,8 @@ pub fn start(state: Shared, changed: impl Fn() + Send + Clone + 'static) -> Work
         com();
         crate::system::bluetooth::worker(d, bt_tx, u3);
     });
-    Workers { sound, light, net, bt }
+    std::thread::spawn(move || crate::system::tray::worker(e, icon_px, u4));
+    Workers { sound, light, net, bt, tray }
 }
 
 /// The last of a burst: dragging a slider sends values faster than some hardware takes them.

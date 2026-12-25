@@ -18,7 +18,7 @@ One small Rust program: dock, widgets, Start menu, Quick Settings and notificati
 
 - **Dock** with running and pinned apps, jump lists on right click, clock, battery, weather and music controls. It slides away when a window covers it, and stays put while you swipe between desktops.
 - **Start menu** with pinned and recent apps, search across apps and settings, and power options. Opens on the Windows key.
-- **Quick Settings** for Wi-Fi, Bluetooth, brightness and sound. Join a network, type or copy its password, or pair a device without opening Windows Settings. Opens on <kbd>Win</kbd>+<kbd>A</kbd>.
+- **Quick Settings** for Wi-Fi, Bluetooth, brightness and sound. Join a network, type or copy its password, or pair a device without opening Windows Settings. The `^` button lists the apps in the system tray, with their own menus. Opens on <kbd>Win</kbd>+<kbd>A</kbd>.
 - **Notifications** in the dock instead of Windows' pop-ups. Calls and alarms ring there too, with working buttons.
 - **Lid animation**: the desktop unfolds when you open your laptop.
 - **Light and dark**, following Windows.
@@ -80,10 +80,13 @@ mac-dock has no accounts, telemetry or update checks. The only thing it sends is
 
 To open on the Windows key, <kbd>Win</kbd>+<kbd>A</kbd> and <kbd>Win</kbd>+<kbd>E</kbd>, it listens to the keyboard. It keeps and records nothing of what you type. The code is in [`src/system/winkey.rs`](src/system/winkey.rs) and [`src/quick/keys.rs`](src/quick/keys.rs).
 
+To click tray icons, it looks up in Explorer's memory how each app wants to be told. It only reads, and only for this. The code is in [`src/system/tray.rs`](src/system/tray.rs).
+
 ## Known limits
 
 - Developed and tested on one Windows 11 laptop (build 26300) with a single screen. Several screens are not supported yet: the dock stays on the main one.
 - Hiding Windows' notification pop-ups works on English Windows only. In other languages both appear.
+- Tray icons keep the picture Windows first saved, so they may not show an app's current status. Most apps open their menu at the mouse pointer.
 - It relies on some undocumented Windows behaviour, so a Windows update may break a feature until it is fixed here.
 
 ## Contributing

@@ -55,7 +55,9 @@ fn full() -> State {
 
 fn workers() -> (Workers, std::sync::mpsc::Receiver<Net>, std::sync::mpsc::Receiver<Bt>) {
     let ((net, a), (bt, b)) = (std::sync::mpsc::channel(), std::sync::mpsc::channel());
-    (Workers { sound: std::sync::mpsc::channel().0, light: std::sync::mpsc::channel().0, net, bt }, a, b)
+    let nobody = std::sync::mpsc::channel().0;
+    let (sound, light) = (std::sync::mpsc::channel().0, std::sync::mpsc::channel().0);
+    (Workers { sound, light, net, bt, tray: nobody }, a, b)
 }
 
 fn rest(p: &mut Panel) {
@@ -286,6 +288,40 @@ fn movement_arrives_and_then_rests() {
     assert_eq!((height(0.0), height(1.0)), (MAIN_H, H));
 }
 
+fn tray() -> State {
+    let icon = |(n, name): (usize, &str)| TrayIcon {
+        id: n.to_string(),
+        name: name.into(),
+        picture: Some(crate::system::tray::Picture {
+            size: 24,
+            px: [[200, 120, 60, 255], [70, 190, 90, 255], [60, 90, 230, 255]][n % 3].repeat(24 * 24),
+        }),
+        exe: None,
+    };
+    let names = ["Cloud Drive: up to date", "Lantern Chat", "Music", "Password Keeper", "Screen Recorder"];
+    State { tray: Read::Got(Arc::new(names.into_iter().enumerate().map(icon).collect())), ..full() }
+}
+
+#[test]
+fn tray_icons_are_pressed_and_offer_their_menu() {
+    let (mut w, ..) = workers();
+    let (tx, asked) = std::sync::mpsc::channel();
+    w.tray = tx;
+    let mut p = panel();
+    assert!(!click(&mut p, Zone::Tray, &w));
+    assert!(p.page == Page::Tray && matches!(asked.try_recv(), Ok(Tray::List)));
+    p.adopt(tray());
+    rest(&mut p);
+    assert_eq!((p.rows().len(), p.art.len()), (5, 5));
+    let b = p.zones().into_iter().find(|z| z.0 == Zone::Row(1)).unwrap().1;
+    assert!(!p.handle(Ev::Right(b[0] + EDGE + 40.0, b[1] + EDGE + 5.0), &w), "the panel waits for the menu");
+    assert!(matches!(asked.try_recv(), Ok(Tray::Menu(id, _)) if id == "1"));
+    assert!(!click(&mut p, Zone::More(2), &w));
+    assert!(matches!(asked.try_recv(), Ok(Tray::Menu(id, _)) if id == "2"));
+    assert!(click(&mut p, Zone::Row(3), &w), "the panel is done");
+    assert!(matches!(asked.try_recv(), Ok(Tray::Press(id)) if id == "3"));
+}
+
 #[test]
 fn unread_controls_cannot_be_used() {
     for unread in [
@@ -299,7 +335,7 @@ fn unread_controls_cannot_be_used() {
         },
     ] {
         let z: Vec<Zone> = zones(Page::Main, &unread, &[], 0.0).into_iter().map(|z| z.0).collect();
-        assert_eq!(z, [Zone::Output, Zone::Settings]);
+        assert_eq!(z, [Zone::Output, Zone::Tray, Zone::Settings]);
     }
 }
 
@@ -480,6 +516,12 @@ fn quick_offscreen() {
         });
         rest(&mut p);
         save(&mut p, "12pairing");
+        p.show_page(Page::Tray);
+        p.adopt(tray());
+        p.hot = Some(Zone::Row(1));
+        rest(&mut p);
+        save(&mut p, "14tray");
+        p.hot = None;
         p.show_page(Page::Main);
         rest(&mut p);
         p.lamps = [0.0; 2];
