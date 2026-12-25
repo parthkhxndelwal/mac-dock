@@ -230,6 +230,14 @@ fn typing_searches_at_once_and_enter_opens_the_best() {
 }
 
 #[test]
+fn windows_theme_messages_ask_for_a_theme_refresh() {
+    EVENTS.take();
+    wndproc(HWND::default(), WM_SETTINGCHANGE, WPARAM(0), LPARAM(0));
+    let events = EVENTS.take();
+    assert!(events.len() == 1 && matches!(events[0], Ev::Theme));
+}
+
+#[test]
 fn searching_on_stays_in_sight_and_settings_come_once() {
     let mut p = panel(1.0, false);
     for q in ["s", "st", "c", "a", "no", "p", "di", "t"] {

@@ -14,6 +14,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Quick Settings with Wi-Fi, Bluetooth, brightness, sound and the system tray
 - Notifications, calls and alarms in the dock
 - Animation when the laptop's lid opens
-- Light and dark themes
+- Light and dark themes, switching with Windows while the dock, Start menu and Quick Settings are open
+
+### Fixed
+
+- The theme now follows changes to Windows' light/dark setting while the dock is running
 
 [Unreleased]: https://github.com/parthkhxndelwal/mac-dock/commits/main

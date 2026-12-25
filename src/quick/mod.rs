@@ -19,6 +19,7 @@ use crate::system::wifi::{self, Auth, Net, Network, Reach, Secret};
 use crate::ui::design::{self as ds, Brush, Look};
 use crate::ui::intro;
 use crate::ui::render::{rect, Canvas, Rgba};
+use crate::ui::theme;
 use clipboard::*;
 use keys::*;
 pub use keys::{windows_flyout, WM_WIN_A};
@@ -109,6 +110,7 @@ enum Ev {
     Key(VIRTUAL_KEY),
     Char(char),
     Changed,
+    Theme,
     Close,
 }
 
@@ -142,6 +144,7 @@ extern "system" fn wndproc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
         WM_CHAR => Ev::Char(char::from_u32(wp.0 as u32).unwrap_or('\0')),
         WM_MOUSEACTIVATE => return LRESULT(MA_NOACTIVATE as isize),
         WM_CHANGED => Ev::Changed,
+        WM_SETTINGCHANGE | WM_THEMECHANGED => Ev::Theme,
         WM_CLOSE | WM_DISPLAYCHANGE | WM_DPICHANGED => Ev::Close,
         _ => return unsafe { DefWindowProcW(h, m, wp, lp) },
     };

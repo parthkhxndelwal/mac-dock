@@ -382,6 +382,14 @@ fn steps_land_on_the_grid_and_stop_at_the_ends() {
 }
 
 #[test]
+fn windows_theme_messages_ask_for_a_theme_refresh() {
+    EVENTS.take();
+    wndproc(HWND::default(), WM_THEMECHANGED, WPARAM(0), LPARAM(0));
+    let events = EVENTS.take();
+    assert!(events.len() == 1 && matches!(events[0], Ev::Theme));
+}
+
+#[test]
 fn a_slider_in_use_ignores_older_readings() {
     let look = crate::ui::theme::look_of(&crate::ui::theme::theme_for(false));
     let mut p = Panel::new(Place { x: 0, bottom: 0, monitor: RECT::default(), scale: 1.0, look }).unwrap();

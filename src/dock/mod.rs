@@ -66,6 +66,7 @@ enum Ev {
     PinWanted,
     /// Windows has begun to slide between desktops, in this window.
     Sliding(isize),
+    Theme,
     Rebuild,
     Quit,
 }
@@ -116,6 +117,7 @@ extern "system" fn wndproc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
         winkey::WM_WIN_TAP => push(Ev::WinTap),
         start::WM_PIN => push(Ev::PinWanted),
         WM_DISPLAYCHANGE | WM_DPICHANGED => push(Ev::Rebuild),
+        WM_SETTINGCHANGE | WM_THEMECHANGED => push(Ev::Theme),
         WM_CLOSE | WM_ENDSESSION => push(Ev::Quit),
         _ if m != 0 && m == TASKBAR_CREATED.get() => {
             taskbar::explorer_back();
@@ -804,6 +806,14 @@ pub fn run() -> windows::core::Result<()> {
                         dirty = true;
                     }
                     Ev::QuickSettings => dock.place_quick_settings(),
+                    Ev::Theme => {
+                        let next = theme();
+                        if next != dock.theme {
+                            dock.theme = next;
+                            dirty = true;
+                        }
+                    }
+
                     Ev::WinA => dock.quick_settings(),
                     Ev::WinTap => dock.start_menu(),
                     Ev::PinWanted => {

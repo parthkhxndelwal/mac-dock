@@ -5,7 +5,7 @@ use crate::ui::design;
 use crate::ui::render::Rgba;
 use windows::core::w;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub struct Theme {
     pub panel: Rgba,
     pub border: Rgba,

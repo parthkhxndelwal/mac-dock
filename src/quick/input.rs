@@ -350,6 +350,12 @@ impl Panel {
             Ev::Key(k) => return self.key(k, work),
             Ev::Char(c) => self.typed(c),
             Ev::Changed => {}
+            Ev::Theme => {
+                self.place.look = theme::look_of(&theme::theme());
+                if let Some(sp) = &mut self.spark {
+                    sp.light = None;
+                }
+            }
             Ev::Close => return true,
         }
         false

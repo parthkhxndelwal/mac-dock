@@ -273,6 +273,7 @@ impl Panel {
                 return self.key(k, held(VK_CONTROL), held(VK_SHIFT));
             }
             Ev::Char(c) => self.letter(c),
+            Ev::Theme => self.place.look = theme::look_of(&theme::theme()),
             Ev::Close => return Out::Close,
         }
         Out::Stay

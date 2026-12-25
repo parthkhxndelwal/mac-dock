@@ -107,6 +107,16 @@ fn the_answer_button_shakes_then_rests() {
     assert!(all[170..].iter().all(|v| *v == 0.0) && shake(1.5 * 4.0).abs() < 0.01);
 }
 
+#[test]
+fn windows_theme_messages_ask_for_a_theme_refresh() {
+    for message in [WM_SETTINGCHANGE, WM_THEMECHANGED] {
+        EVENTS.take();
+        wndproc(HWND::default(), message, WPARAM(0), LPARAM(0));
+        let events = EVENTS.take();
+        assert!(events.len() == 1 && matches!(events[0], Ev::Theme));
+    }
+}
+
 /// Do the real sources answer? Prints no titles: cargo test sources -- --ignored --nocapture
 #[test]
 #[ignore]

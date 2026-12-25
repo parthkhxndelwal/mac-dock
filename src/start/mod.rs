@@ -20,6 +20,7 @@ use crate::system::winkey;
 use crate::ui::design::{self as ds, Brush, Look};
 use crate::ui::menu::{self, Icon, Row};
 use crate::ui::render::{rect, Canvas, Rgba};
+use crate::ui::theme;
 use actions::*;
 use catalog::Entry;
 use edit::*;
@@ -152,6 +153,7 @@ enum Ev {
     Wheel(i32),
     Key(VIRTUAL_KEY),
     Char(u16),
+    Theme,
     Close,
 }
 
@@ -185,6 +187,7 @@ extern "system" fn wndproc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
         WM_KEYDOWN if wp.0 == VK_RETURN.0 as usize && lp.0 & (1 << 30) != 0 => return LRESULT(0),
         WM_KEYDOWN => Ev::Key(VIRTUAL_KEY(wp.0 as u16)),
         WM_CHAR => Ev::Char(wp.0 as u16),
+        WM_SETTINGCHANGE | WM_THEMECHANGED => Ev::Theme,
         WM_CLOSE | WM_DISPLAYCHANGE | WM_DPICHANGED => Ev::Close,
         _ => return unsafe { DefWindowProcW(h, m, wp, lp) },
     };

@@ -1,6 +1,6 @@
 [package]
 name = "mac-dock"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 description = "A macOS-style dock, Start menu and Quick Settings for Windows 11, in place of the taskbar"
 license = "MIT"
