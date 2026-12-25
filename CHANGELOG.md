@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Windows installer (`mac-dock-setup.exe`) with Start Menu and optional startup shortcuts, plus an uninstaller in Settings > Apps
+- One-command PowerShell install, update and uninstall scripts with SHA-256 checksum verification
+- Release workflow that builds and publishes prebuilt Windows binaries when a version tag is pushed
 - Dock with pinned and running apps, jump lists, clock, weather, battery and music
 - Start menu with search
 - Quick Settings with Wi-Fi, Bluetooth, brightness, sound and the system tray

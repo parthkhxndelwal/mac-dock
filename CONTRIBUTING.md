@@ -14,6 +14,19 @@ target\release\mac-dock.exe --quit      # close it and bring the taskbar back
 
 Quit an installed dock first: only one can run at a time.
 
+To test the installer locally, install [Inno Setup](https://jrsoftware.org/isinfo.php) 6.3 or newer and run:
+
+```powershell
+cargo build --release --locked
+& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=0.1.0" installer\mac-dock.iss
+```
+
+The setup file is written to `dist\mac-dock-setup.exe`.
+
+## Releasing
+
+Bump `version` in `Cargo.toml`, commit it, then push a matching tag `vX.Y.Z`. The Release workflow tests the code, builds the installer and publishes the GitHub release with `mac-dock-setup.exe`, `mac-dock.exe`, the install scripts and `SHA256SUMS.txt`.
+
 ## Before you open a pull request
 
 These also run on every pull request, with the Rust version named in [`ci.yml`](.github/workflows/ci.yml). A newer one may show extra lints:

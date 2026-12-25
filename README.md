@@ -14,6 +14,34 @@ One small Rust program: dock, widgets, Start menu, Quick Settings and notificati
 
 </div>
 
+## Install
+
+mac-dock runs on 64-bit Windows 11. No admin rights and no developer tools are needed.
+
+**Use the installer:** [Download `mac-dock-setup.exe`](https://github.com/parthkhxndelwal/mac-dock/releases/latest/download/mac-dock-setup.exe), run it, and click through. It installs mac-dock for your user, adds it to the Start Menu, starts it with Windows, and lists it in **Settings → Apps** so you can uninstall it there.
+
+**Or install with one command.** Open PowerShell (right-click Start → Terminal) and run:
+
+```powershell
+irm https://github.com/parthkhxndelwal/mac-dock/releases/latest/download/install.ps1 | iex
+```
+
+This downloads the same installer, verifies its SHA-256 checksum, installs it and starts the dock. Run the command again to update; your settings are kept.
+
+> [!NOTE]
+> The installer is not code-signed yet, so Windows SmartScreen may show "Windows protected your PC". Choose **More info → Run anyway**.
+
+**To remove it** and get the taskbar back, open **Settings → Apps → Installed apps → mac-dock → Uninstall**, or run:
+
+```powershell
+irm https://github.com/parthkhxndelwal/mac-dock/releases/latest/download/uninstall.ps1 | iex
+```
+
+Uninstalling keeps your settings and pins in `%APPDATA%\mac-dock`. Each [release](https://github.com/parthkhxndelwal/mac-dock/releases) also includes the standalone `mac-dock.exe` and `SHA256SUMS.txt`.
+
+> [!TIP]
+> No dock and no taskbar? Run `%LOCALAPPDATA%\Programs\mac-dock\mac-dock.exe --restore` from Run (<kbd>Win</kbd>+<kbd>R</kbd>).
+
 ## Features
 
 - **Dock** with running and pinned apps, jump lists on right click, clock, battery, weather and music controls. It slides away when a window covers it, and stays put while you swipe between desktops.
@@ -37,26 +65,18 @@ One small Rust program: dock, widgets, Start menu, Quick Settings and notificati
 <img src="assets/light.webp" alt="The dock and Start menu in the light theme">
 </details>
 
-## Install
+## Build from source
 
-You need Windows 11 and [Rust](https://rustup.rs) with the Visual Studio C++ build tools, which rustup offers to install.
+You need Windows 11 and [Rust](https://rustup.rs) 1.96 or newer with the Visual Studio C++ build tools, which rustup offers to install.
 
 ```powershell
 git clone https://github.com/parthkhxndelwal/mac-dock.git
 cd mac-dock
-powershell -ExecutionPolicy Bypass -File scripts/install.ps1
+cargo build --release --locked
+target\release\mac-dock.exe
 ```
 
-This builds the dock, starts it, and has it start with Windows. Run it again after `git pull` to update.
-
-**To remove it** and get the taskbar back:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts/install.ps1 -Remove
-```
-
-> [!TIP]
-> No dock and no taskbar? Run `target\release\mac-dock.exe --restore`.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for tests and the rendering tools. The installer is built from [`installer/mac-dock.iss`](installer/mac-dock.iss) with [Inno Setup](https://jrsoftware.org/isinfo.php).
 
 ## Settings
 
