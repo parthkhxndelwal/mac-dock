@@ -349,12 +349,6 @@ fn offscreen() {
                 d.last_frame = Instant::now() - Duration::from_millis(16);
                 d.paint();
             }
-            // For the moving picture in the README.
-            for n in (0..90).filter(|_| !light && !alarm && std::env::var_os("DOCK_FILM").is_some()) {
-                d.born = Instant::now() - Duration::from_millis(1500 + 50 * n);
-                d.paint();
-                save(&mut d, &format!("film{n:02}"));
-            }
             for n in 0..4 {
                 d.born = Instant::now() - Duration::from_millis([1200, 3390, 6430, 480][n as usize]);
                 let t = Instant::now();
@@ -392,6 +386,110 @@ fn offscreen() {
             m.draw(None).unwrap();
             let c = m.canvas();
             std::fs::write(out.join(format!("menu{n:02}-{}x{}.raw", c.w, c.h)), c.pixels()).unwrap();
+        }
+    }
+}
+
+/// The README's pictures: real app icons, made-up content. Needs these apps, and `cover.raw`,
+/// a 58x58 BGRA picture for the music, in %DOCK_OUT%.
+#[test]
+#[ignore]
+fn showcase_dock() {
+    unsafe {
+        let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        let style = WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
+        let h = CreateWindowExW(style, w!("STATIC"), w!(""), WS_POPUP, 0, 0, 1, 1, None, None, None, None).unwrap();
+        let mut d = Dock::new(h).unwrap();
+        let out = std::path::PathBuf::from(std::env::var("DOCK_OUT").unwrap());
+        let save = |d: &mut Dock, name: &str| {
+            let f = out.join(format!("{name}-{}x{}.raw", d.canvas.w, d.canvas.h));
+            std::fs::write(f, d.canvas.pixels()).unwrap();
+        };
+        let day = |name, sky, high| weather::Day { name, sky, high };
+        d.weather = Some(Weather {
+            city: "Lisbon".into(),
+            now: 19,
+            sky: Sky::Partly,
+            days: vec![day("Sat", Sky::Clear, 21), day("Sun", Sky::Partly, 20), day("Mon", Sky::Rain, 17)],
+        });
+        let cover = icons::rounded(icons::Tile { size: 58, px: std::fs::read(out.join("cover.raw")).unwrap() });
+        d.track = Some(Track {
+            title: "Clair de Lune".into(),
+            artist: "Claude Debussy".into(),
+            app: "x".into(),
+            playing: true,
+            time: media::Timeline { position: 38, length: 100, updated: 0, rate: 1.0 },
+            art: Some(std::sync::Arc::new(cover)),
+        });
+        d.battery = Some((82, false));
+        d.load_art();
+        d.intro = None;
+        let apps = [
+            "Microsoft.Windows.Explorer",
+            "Chrome",
+            "Microsoft.VisualStudioCode",
+            "SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify",
+            "zoom.us.Zoom Video Meetings",
+        ];
+        d.pins = apps
+            .iter()
+            .enumerate()
+            .filter_map(|(k, id)| {
+                let mut a = apps::describe(&format!("shell:AppsFolder\\{id}"))?;
+                a.id = apps::Identity { exe: format!("sample{k}"), aumid: String::new() };
+                Some(a)
+            })
+            .collect();
+        let settle = |d: &mut Dock| {
+            d.refresh();
+            d.items.retain(|i| i.kind != Kind::App || i.key.starts_with("sample"));
+            for (n, i) in d.items.iter_mut().filter(|i| i.kind == Kind::App).enumerate() {
+                i.windows = if n == 0 { vec![] } else { vec![1] };
+            }
+            let w = d.arrange(&Pointer::NONE).w + d.px(400.0);
+            d.canvas.set_width(w as i32).unwrap();
+            d.hover = false;
+            for _ in 0..60 {
+                d.last_frame = Instant::now() - Duration::from_millis(16);
+                d.paint();
+            }
+        };
+        let zoom = "zoom.us.Zoom Video Meetings";
+        let note = |title: &str, body: &str, app: &str, aumid: &str, buttons: &[&str]| notify::Note {
+            title: title.into(),
+            body: body.into(),
+            app: app.into(),
+            aumid: aumid.into(),
+            buttons: buttons.iter().map(|b| b.to_string()).collect(),
+        };
+        for light in [false, true] {
+            let theme = if light { "light" } else { "dark" };
+            d.theme = theme_for(light);
+            d.note = None;
+            settle(&mut d);
+            save(&mut d, &format!("dock-{theme}"));
+            let message = note("Maya Fernandes", "Landed! See you at seven?", "Zoom", zoom, &[]);
+            d.show_note(message, 0.0, layout::NOTE_W);
+            settle(&mut d);
+            save(&mut d, &format!("message-{theme}"));
+            d.note = None;
+            let clock = "Microsoft.WindowsAlarms_8wekyb3d8bbwe!App";
+            d.show_note(note("Pasta", "Timer done", "Clock", clock, &["Snooze", "Dismiss"]), 0.0, layout::CALL_W);
+            settle(&mut d);
+            d.born = Instant::now() - Duration::from_millis(1200);
+            d.paint();
+            save(&mut d, &format!("alarm-{theme}"));
+        }
+        d.theme = theme_for(false);
+        d.note = None;
+        let call = note("Maya Fernandes", "Incoming video call", "Zoom", zoom, &["Answer", "Decline"]);
+        d.show_note(call, 0.0, layout::CALL_W);
+        settle(&mut d);
+        for n in 0..90 {
+            d.born = Instant::now() - Duration::from_millis(1500 + 50 * n);
+            d.paint();
+            save(&mut d, &format!("film{n:02}"));
         }
     }
 }

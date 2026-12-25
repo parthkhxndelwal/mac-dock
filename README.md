@@ -10,7 +10,7 @@ One small Rust program: dock, widgets, Start menu, Quick Settings and notificati
 ![Windows 11](https://img.shields.io/badge/Windows-11-0078D4)
 ![Rust](https://img.shields.io/badge/Rust-stable-DEA584)
 
-<img src="assets/hero.png" alt="The dock with the Start menu and Quick Settings open" width="100%">
+<img src="assets/hero.webp" alt="The dock with the Start menu open" width="100%">
 
 </div>
 
@@ -25,15 +25,16 @@ One small Rust program: dock, widgets, Start menu, Quick Settings and notificati
 - **Small**: about 21 MB of private memory at rest, and close to no processor time.
 - **Safe to try**: no admin rights, no changes to Windows' files, nothing injected into other programs. If the dock ever crashes, the taskbar comes back by itself.
 
-<p align="center"><img src="assets/call.gif" alt="An incoming call in the dock" width="640"></p>
+<p align="center"><img src="assets/call.webp" alt="An incoming call in the dock" width="760"></p>
+<p align="center"><img src="assets/notifications.webp" alt="A message and a finished timer in the dock" width="760"></p>
 
 | Quick Settings | Start menu |
 | :---: | :---: |
-| <img src="assets/quick-settings.png" alt="Quick Settings pages"> | <img src="assets/start-menu.png" alt="Start menu and search"> |
+| <img src="assets/quick-settings.webp" alt="Quick Settings pages"> | <img src="assets/start-menu.webp" alt="Start menu and search"> |
 
 <details>
 <summary>Light theme</summary>
-<img src="assets/light.png" alt="The dock, Start menu and Quick Settings in the light theme">
+<img src="assets/light.webp" alt="The dock and Start menu in the light theme">
 </details>
 
 ## Install
@@ -96,5 +97,7 @@ Bug reports, ideas and pull requests are welcome. Start with [CONTRIBUTING.md](C
 ## License
 
 [MIT](LICENSE). Credits are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+The pictures are drawn by mac-dock itself, with made-up people, networks and messages. App icons and the wallpaper belong to their owners.
 
 This project is not affiliated with or endorsed by Apple or Microsoft. macOS is a trademark of Apple Inc. Windows is a trademark of Microsoft Corporation.

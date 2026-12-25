@@ -533,3 +533,68 @@ fn start_offscreen() {
         std::fs::write(out.join(format!("start-{theme}-j-menu-{}x{}.raw", c.w, c.h)), c.pixels()).unwrap();
     }
 }
+
+/// The README's pictures: real app icons, made-up content.
+#[test]
+#[ignore]
+fn showcase_start() {
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+    }
+    let out = std::path::PathBuf::from(std::env::var("DOCK_OUT").unwrap());
+    let now = catalog::now();
+    let list = [
+        ("Google Chrome", "Chrome", 0),
+        ("Visual Studio Code", "Microsoft.VisualStudioCode", 0),
+        ("Spotify", "SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify", 0),
+        ("File Explorer", "Microsoft.Windows.Explorer", 0),
+        ("Terminal", "Microsoft.WindowsTerminal_8wekyb3d8bbwe!App", 0),
+        ("Settings", "windows.immersivecontrolpanel_cw5n1h2txyewy!microsoft.windows.immersivecontrolpanel", 0),
+        ("Word", "Microsoft.Office.WINWORD.EXE.15", 0),
+        ("Excel", "Microsoft.Office.EXCEL.EXE.15", 0),
+        ("PowerPoint", "Microsoft.Office.POWERPNT.EXE.15", 0),
+        ("OneNote", "Microsoft.Office.ONENOTE.EXE.15", 0),
+        ("Zoom Workplace", "zoom.us.Zoom Video Meetings", 0),
+        ("PowerToys", "Microsoft.PowerToysWin32", 0),
+        ("Copilot", "Microsoft.MicrosoftOfficeHub_8wekyb3d8bbwe!Microsoft.MicrosoftOfficeHub", 0),
+        ("OBS Studio", "{6D809377-6AF0-444B-8957-A3773F02200E}\\obs-studio\\bin\\64bit\\obs64.exe", 0),
+        ("VLC media player", "{6D809377-6AF0-444B-8957-A3773F02200E}\\VideoLAN\\VLC\\vlc.exe", 0),
+        ("Microsoft Store", "Microsoft.WindowsStore_8wekyb3d8bbwe!App", 0),
+        ("Camera", "Microsoft.WindowsCamera_8wekyb3d8bbwe!App", 0),
+        ("Clock", "Microsoft.WindowsAlarms_8wekyb3d8bbwe!App", 0),
+        ("Paint", "Microsoft.Paint_8wekyb3d8bbwe!App", 6),
+        ("Notepad", "Microsoft.WindowsNotepad_8wekyb3d8bbwe!App", 25),
+        ("Snipping Tool", "Microsoft.ScreenSketch_8wekyb3d8bbwe!App", 70),
+        ("Postman", "com.squirrel.Postman.Postman", 190),
+        ("Oracle VirtualBox", "{6D809377-6AF0-444B-8957-A3773F02200E}\\Oracle\\VirtualBox\\VirtualBox.exe", 1500),
+        ("Visual Studio", "VisualStudio.15245ff4", 1600),
+    ];
+    let apps: Vec<Entry> = list
+        .iter()
+        .map(|(name, id, ago)| {
+            let mut e = entry(name, 3, if *ago > 0 { now - ago * 60 } else { 0 }, 0);
+            e.icon = crate::ui::icons::app_tile(&format!("shell:AppsFolder\\{id}"), icon_px(1.25)).map(Arc::new);
+            assert!(e.icon.is_some(), "{name}");
+            e
+        })
+        .collect();
+    let pins: Vec<String> = apps[..18].iter().map(|a| a.id.clone()).collect();
+    let apps = Arc::new(apps);
+    for light in [false, true] {
+        let theme = if light { "light" } else { "dark" };
+        let mut p = panel(1.25, light);
+        p.adopt(apps.clone(), pins.clone());
+        p.user = "Alex Morgan".into();
+        let save = |p: &mut Panel, name: &str| {
+            p.caret = true;
+            settle(p);
+            p.draw().unwrap();
+            let (w, h) = (p.canvas.w, p.canvas.h);
+            std::fs::write(out.join(format!("start-{theme}-{name}-{w}x{h}.raw")), p.canvas.pixels()).unwrap();
+        };
+        p.reset();
+        save(&mut p, "home");
+        type_in(&mut p, "vis");
+        save(&mut p, "results");
+    }
+}

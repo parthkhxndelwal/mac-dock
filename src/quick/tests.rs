@@ -537,3 +537,77 @@ fn quick_offscreen() {
         save(&mut p, "13unavailable");
     }
 }
+
+/// The README's pictures: real app icons, made-up content.
+#[test]
+#[ignore]
+fn showcase_quick() {
+    let out = std::path::PathBuf::from(std::env::var("DOCK_OUT").unwrap());
+    unsafe {
+        let _ =
+            windows::Win32::System::Com::CoInitializeEx(None, windows::Win32::System::Com::COINIT_APARTMENTTHREADED);
+    }
+    let size = (TRAY_ICON * 1.25).round() as usize;
+    let icon = |(name, id): (&str, &str)| TrayIcon {
+        id: name.into(),
+        name: name.into(),
+        picture: crate::ui::icons::bare_tile(&format!("shell:AppsFolder\\{id}"), size)
+            .map(|t| crate::system::tray::Picture { size: t.size, px: t.px }),
+        exe: None,
+    };
+    let icons = [
+        ("Spotify", "SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify"),
+        ("Tailscale: Connected", "{6D809377-6AF0-444B-8957-A3773F02200E}\\Tailscale\\tailscale-ipn.exe"),
+        ("Zoom Workplace", "zoom.us.Zoom Video Meetings"),
+        ("OBS Studio", "{6D809377-6AF0-444B-8957-A3773F02200E}\\obs-studio\\bin\\64bit\\obs64.exe"),
+        ("PowerToys", "Microsoft.PowerToysWin32"),
+    ];
+    let state = State {
+        network: Some("Hillside 5G".into()),
+        networks: Read::Got(vec![
+            net("Hillside 5G", true, 92, true),
+            net("Hillside", true, 80, false),
+            net("Studio Nord", false, 66, false),
+            net("NETGEAR-42", false, 48, false),
+            net("TP-Link_8F2C", false, 30, false),
+            net("Pixel 9", true, 24, false),
+            net("DIRECT-LaserJet", false, 12, false),
+        ]),
+        devices: Read::Got(vec![
+            device("WH-1000XM5", Kind::Audio, true, true),
+            device("Galaxy Buds3", Kind::Audio, false, true),
+            device("MX Master 3S", Kind::Mouse, true, true),
+            device("Xbox Controller", Kind::Gamepad, false, true),
+        ]),
+        brightness: Read::Got(72),
+        volume: Read::Got((45, false)),
+        output: Some("Headphones (WH-1000XM5)".into()),
+        battery: Some((82, false)),
+        tray: Read::Got(Arc::new(icons.into_iter().map(icon).filter(|i| i.picture.is_some()).collect())),
+        ..full()
+    };
+    for light in [false, true] {
+        let theme = if light { "light" } else { "dark" };
+        let look = crate::ui::theme::look_of(&crate::ui::theme::theme_for(light));
+        let mut p = Panel::new(Place { x: 0, bottom: 0, monitor: RECT::default(), scale: 1.25, look }).unwrap();
+        let save = |p: &mut Panel, name: &str| {
+            rest(p);
+            p.render().unwrap();
+            let (w, h) = (p.canvas.w, p.canvas.h);
+            std::fs::write(out.join(format!("quick-{theme}-{name}-{w}x{h}.raw")), p.canvas.pixels()).unwrap();
+        };
+        p.adopt(state.clone());
+        p.lamps = p.lamp_targets();
+        save(&mut p, "main");
+        p.show_page(Page::Networks);
+        p.open_row("Studio Nord", true);
+        rest(&mut p);
+        "correct horse".chars().for_each(|c| p.typed(c));
+        save(&mut p, "wifi");
+        p.show_page(Page::Devices);
+        p.open_row("WH-1000XM5", false);
+        save(&mut p, "bluetooth");
+        p.show_page(Page::Tray);
+        save(&mut p, "tray");
+    }
+}
