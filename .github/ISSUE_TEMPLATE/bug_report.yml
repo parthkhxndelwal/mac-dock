@@ -1,0 +1,36 @@
+name: Bug report
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead? Please remove names and messages from screenshots.
+    validations:
+      required: true
+  - type: dropdown
+    id: often
+    attributes:
+      label: How often?
+      options: [Every time, Sometimes, Once]
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version and build
+      description: Run `winver` to find it.
+      placeholder: 24H2, build 26100.1
+    validations:
+      required: true
+  - type: input
+    id: screen
+    attributes:
+      label: Screens and display scale
+      placeholder: One, 1920x1080 at 125%
+  - type: input
+    id: commit
+    attributes:
+      label: mac-dock commit
+      description: "`git rev-parse --short HEAD` in your copy."
