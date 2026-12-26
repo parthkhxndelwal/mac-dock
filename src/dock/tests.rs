@@ -1,6 +1,36 @@
 use super::notes::shake;
 use super::*;
 
+/// A sender's photo: a 24-bit bitmap file, wider than high.
+fn sample_photo() -> toast::Photo {
+    let (w, h) = (160usize, 120usize);
+    let mut f = b"BM".to_vec();
+    for v in [54 + w * h * 3, 0, 54, 40, w, h, 1 | 24 << 16, 0, w * h * 3, 0, 0, 0, 0] {
+        f.extend((v as u32).to_le_bytes());
+    }
+    for y in 0..h {
+        for x in 0..w {
+            let face =
+                (x as f32 - 80.0).hypot(y as f32 - 66.0) < 26.0 || (x as f32 - 80.0).hypot(y as f32 + 4.0) < 44.0;
+            f.extend(if face { [150, 190, 235] } else { [150 + (y / 2) as u8, 110, 60 + (x / 2) as u8] });
+        }
+    }
+    toast::Photo { file: std::sync::Arc::new(f), round: true }
+}
+
+#[test]
+fn photos_become_circles() {
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+    }
+    let t = icons::circle(icons::photo(&sample_photo().file, 45).unwrap());
+    assert_eq!((t.size, t.px.len()), (45, 45 * 45 * 4));
+    let alpha = |x: usize, y: usize| t.px[(y * 45 + x) * 4 + 3];
+    assert_eq!((alpha(0, 0), alpha(44, 44), alpha(22, 22)), (0, 0, 255));
+    assert!(alpha(0, 22) > 200 && alpha(22, 44) > 200);
+    assert!(icons::photo(b"not a picture", 45).is_none());
+}
+
 /// What each part costs, in a process of its own: cargo test --release memory_by_part -- --ignored --nocapture
 #[test]
 #[ignore]
@@ -312,6 +342,8 @@ fn offscreen() {
                         body: body.into(),
                         app: "Calculator".into(),
                         aumid: if n == 0 { "Microsoft.PowerShell_8wekyb3d8bbwe!App".into() } else { String::new() },
+                        // The second is an app that sends a photo and has registered an icon of its own.
+                        photo: (n == 1).then(sample_photo),
                         buttons: vec![],
                     },
                     0.0,
@@ -348,6 +380,7 @@ fn offscreen() {
                     body: if alarm { "10 minutes" } else { "Incoming video call" }.into(),
                     app: "Phone".into(),
                     aumid: "Microsoft.PowerShell_8wekyb3d8bbwe!App".into(),
+                    photo: (!alarm).then(sample_photo),
                     buttons,
                 },
                 0.0,
@@ -471,6 +504,7 @@ fn showcase_dock() {
             body: body.into(),
             app: app.into(),
             aumid: aumid.into(),
+            photo: None,
             buttons: buttons.iter().map(|b| b.to_string()).collect(),
         };
         for light in [false, true] {

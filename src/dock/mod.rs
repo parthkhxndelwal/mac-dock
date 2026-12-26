@@ -12,7 +12,7 @@ use crate::quick;
 use crate::start;
 use crate::system::desktop::*;
 use crate::system::weather::{self, Sky, Weather};
-use crate::system::{apps, jump, media, notify, taskbar, winkey};
+use crate::system::{apps, jump, media, notify, taskbar, toast, winkey};
 use crate::ui::theme::*;
 use crate::ui::{design, icons, intro, menu, render};
 use crate::{guard, lid, settings};
@@ -205,6 +205,8 @@ struct Intro {
 struct Shown {
     note: notify::Note,
     icon: Option<ID2D1Bitmap>,
+    /// The sender. The app's icon then goes small in its corner.
+    photo: Option<ID2D1Bitmap>,
     since: Instant,
     open: f32,
     /// Width of the card when open, on its way to `goal`.

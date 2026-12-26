@@ -8,6 +8,7 @@
 //! Calls and alarms come with buttons. The dock shows those, and presses the real ones in the pop-up
 //! where it lies. If it cannot, the pop-up comes back into view.
 
+use super::toast::{self, Photo};
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering::SeqCst};
 use std::sync::mpsc::{channel, Sender};
@@ -31,6 +32,8 @@ pub struct Note {
     /// Name and id of the app that sent it.
     pub app: String,
     pub aumid: String,
+    /// Of the person it is about.
+    pub photo: Option<Photo>,
     /// Only calls and alarms have them. They stay up for as long as `ringing`.
     pub buttons: Vec<String>,
 }
@@ -220,7 +223,7 @@ fn note(lines: &[String], app: &str, aumid: &str) -> Option<Note> {
     let mut l = lines.iter().map(|l| l.split_whitespace().collect::<Vec<_>>().join(" ")).filter(|l| !l.is_empty());
     let (first, rest) = (l.next()?, l.collect::<Vec<_>>().join(" "));
     let (title, body) = if rest.is_empty() && !app.is_empty() { (app.to_string(), first) } else { (first, rest) };
-    Some(Note { title, body, app: app.into(), aumid: aumid.into(), buttons: vec![] })
+    Some(Note { title, body, app: app.into(), aumid: aumid.into(), ..Default::default() })
 }
 
 /// Some apps send the name of a text in their own files instead of the text itself. Nothing if it
@@ -249,10 +252,11 @@ fn describe(n: &UserNotification) -> Result<Option<Note>> {
     let info = n.AppInfo();
     let package =
         info.as_ref().ok().and_then(|i| i.Package().ok()?.Id().ok()?.FullName().ok()).unwrap_or_default().to_string();
-    let mut lines = vec![];
+    let (mut raw, mut lines) = (vec![], vec![]);
     for b in n.Notification()?.Visual()?.Bindings()? {
         for t in b.GetTextElements()? {
-            lines.push(resolve(t.Text()?.to_string(), &package));
+            raw.push(t.Text()?.to_string());
+            lines.push(resolve(raw[raw.len() - 1].clone(), &package));
         }
         if !lines.is_empty() {
             break;
@@ -260,8 +264,9 @@ fn describe(n: &UserNotification) -> Result<Option<Note>> {
     }
     let name =
         info.as_ref().ok().and_then(|i| i.DisplayInfo().ok()?.DisplayName().ok()).unwrap_or_default().to_string();
-    let id = info.ok().and_then(|i| i.AppUserModelId().ok()).unwrap_or_default().to_string();
-    Ok(note(&lines, &name, &id))
+    let id = info.as_ref().ok().and_then(|i| i.AppUserModelId().ok()).unwrap_or_default().to_string();
+    let from = info.ok().and_then(|i| i.Package().ok());
+    Ok(note(&lines, &name, &id).map(|n| Note { photo: toast::photo(&id, &raw, from.as_ref()), ..n }))
 }
 
 /// Everything in the notification centre that is not in `seen`, which is brought up to date.
@@ -344,7 +349,7 @@ pub fn start(changed: impl Fn() + Send + 'static) {
                             for n in new {
                                 match &shown {
                                     Some(c) if alone || same(c, &n) => {
-                                        arrived = vec![Note { aumid: n.aumid, ..c.clone() }]
+                                        arrived = vec![Note { aumid: n.aumid, photo: n.photo, ..c.clone() }]
                                     }
                                     _ => others.push(n),
                                 }

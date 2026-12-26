@@ -4,6 +4,8 @@ use windows::core::Interface;
 use windows::core::HSTRING;
 use windows::Win32::Foundation::SIZE;
 use windows::Win32::Graphics::Gdi::*;
+use windows::Win32::Graphics::Imaging::*;
+use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER};
 use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::{DestroyIcon, GetIconInfo, HICON, ICONINFO};
 
@@ -72,6 +74,44 @@ fn normalise(px: &mut [u8]) {
             }
         }
     }
+}
+
+/// A picture file (PNG, JPEG...) cropped to a square of `size` pixels.
+pub fn photo(file: &[u8], size: usize) -> Option<Tile> {
+    unsafe {
+        let wic: IWICImagingFactory = CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER).ok()?;
+        let s = wic.CreateStream().ok()?;
+        s.InitializeFromMemory(file).ok()?;
+        let d = wic.CreateDecoderFromStream(&s, std::ptr::null(), WICDecodeMetadataCacheOnDemand).ok()?;
+        let f = d.GetFrame(0).ok()?;
+        let (mut w, mut h) = (0, 0);
+        f.GetSize(&mut w, &mut h).ok()?;
+        if size == 0 || !(1..=8192).contains(&w) || !(1..=8192).contains(&h) {
+            return None;
+        }
+        let (short, n) = (w.min(h), size as u32);
+        let (w, h) = ((w * n / short).max(n), (h * n / short).max(n));
+        let c = wic.CreateFormatConverter().ok()?;
+        let to = &GUID_WICPixelFormat32bppPBGRA;
+        c.Initialize(&f, to, WICBitmapDitherTypeNone, None, 0.0, WICBitmapPaletteTypeCustom).ok()?;
+        let s = wic.CreateBitmapScaler().ok()?;
+        s.Initialize(&c, w, h, WICBitmapInterpolationModeFant).ok()?;
+        let mut px = vec![0u8; size * size * 4];
+        let part = WICRect { X: ((w - n) / 2) as i32, Y: ((h - n) / 2) as i32, Width: n as i32, Height: n as i32 };
+        s.CopyPixels(&part, n * 4, &mut px).ok()?;
+        Some(Tile { size, px })
+    }
+}
+
+/// Cut a picture to a circle.
+pub fn circle(mut t: Tile) -> Tile {
+    let half = t.size as f32 / 2.0;
+    for (n, p) in t.px.chunks_exact_mut(4).enumerate() {
+        let (x, y) = ((n % t.size) as f32 + 0.5 - half, (n / t.size) as f32 + 0.5 - half);
+        let a = (half + 0.5 - x.hypot(y)).clamp(0.0, 1.0);
+        p.iter_mut().for_each(|c| *c = (*c as f32 * a) as u8);
+    }
+    t
 }
 
 /// Round off a full-bleed picture.

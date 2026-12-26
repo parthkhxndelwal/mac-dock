@@ -19,6 +19,7 @@ windows-numerics = "0.2"
 version = "0.61.3"
 features = [
   "ApplicationModel",
+  "Data_Xml_Dom",
   "Devices_Bluetooth",
   "Devices_Enumeration",
   "Devices_Radios",

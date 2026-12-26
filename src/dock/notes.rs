@@ -12,6 +12,24 @@ pub(super) fn shake(seconds: f32) -> f32 {
     }
 }
 
+/// Sides of the sender's photo and of the app's icon in its corner.
+const PHOTO: f32 = 36.0;
+const BADGE: f32 = 16.0;
+
+/// The app that notifications under `name` come from, when Windows cannot open it by its id: such
+/// an app has a shortcut of that name in the Start menu.
+fn by_name(name: &str) -> Option<App> {
+    if name.is_empty() || name.contains(['\\', '/', ':']) {
+        return None;
+    }
+    ["APPDATA", "PROGRAMDATA"].iter().find_map(|root| {
+        let f = std::path::PathBuf::from(std::env::var_os(root)?)
+            .join("Microsoft\\Windows\\Start Menu\\Programs")
+            .join(format!("{name}.lnk"));
+        f.is_file().then(|| apps::describe(&f.to_string_lossy()))?
+    })
+}
+
 impl Dock {
     /// Take in what the notification thread found.
     pub(super) fn sync_notes(&mut self) {
@@ -77,12 +95,20 @@ impl Dock {
     }
 
     pub(super) fn show_note(&mut self, note: notify::Note, open: f32, full: f32) {
-        let size = self.px(30.0).round() as usize;
+        let photo = note.photo.as_ref().and_then(|p| {
+            let t = icons::photo(&p.file, self.px(PHOTO).round() as usize)?;
+            self.canvas.bitmap(&if p.round { icons::circle(t) } else { icons::rounded(t) })
+        });
+        let size = self.px(if photo.is_some() { BADGE } else { 30.0 }).round() as usize;
         let tile = (!note.aumid.is_empty())
-            .then(|| icons::app_tile(&format!("shell:AppsFolder\\{}", note.aumid), size))
+            .then(|| {
+                icons::app_tile(&format!("shell:AppsFolder\\{}", note.aumid), size)
+                    .or_else(|| icons::photo(&toast::app_icon(&note.aumid)?, size).map(icons::rounded))
+            })
             .flatten();
         self.note = Some(Shown {
             icon: tile.and_then(|t| self.canvas.bitmap(&t)),
+            photo,
             note,
             since: Instant::now(),
             open,
@@ -116,9 +142,19 @@ impl Dock {
         }
         let ink = |k: f32| self.faint(k * a);
         let art = rect(x + 14.0 * s, y + 17.0 * s, 30.0 * s, 30.0 * s);
-        match &n.icon {
-            Some(b) => c.image(b, art, a),
-            None => {
+        match (&n.photo, &n.icon) {
+            (Some(p), badge) => {
+                let (px, py) = ((x + 12.0 * s).round(), (y + (CARD_H - PHOTO) / 2.0 * s).round());
+                let side = (PHOTO * s).round();
+                c.image(p, rect(px, py, side, side), a);
+                if let Some(b) = badge {
+                    let small = (BADGE * s).round();
+                    let at = |v: f32| (v + side - small + 3.0 * s).round();
+                    c.image(b, rect(at(px), at(py), small, small), a);
+                }
+            }
+            (None, Some(b)) => c.image(b, art, a),
+            (None, None) => {
                 c.round(art, 9.0 * s, ink(0.10), None);
                 c.text("\u{EA8F}", &c.glyph, art, ink(0.7));
             }
@@ -222,18 +258,28 @@ impl Dock {
         let close = self.on_close();
         let Some(n) = self.note.as_mut().filter(|n| !n.leaving) else { return };
         n.leaving = true;
-        let id = n.note.aumid.clone();
+        let (id, name) = (n.note.aumid.clone(), n.note.app.clone());
         if close || id.is_empty() {
             return;
         }
-        let found = self
-            .items
-            .iter()
-            .flat_map(|i| &i.windows)
-            .find(|h| self.windows.identity(**h).is_some_and(|w| w.aumid.eq_ignore_ascii_case(&id)));
-        match found {
-            Some(h) => activate(*h),
-            None => open(&format!("shell:AppsFolder\\{id}")),
+        let window = |is: &dyn Fn(&apps::Identity) -> bool| {
+            let all = self.items.iter().flat_map(|i| &i.windows);
+            all.copied().find(|h| self.windows.identity(*h).is_some_and(|w| is(&w)))
+        };
+        if let Some(h) = window(&|w| w.aumid.eq_ignore_ascii_case(&id)) {
+            return activate(h);
+        }
+        let target = format!("shell:AppsFolder\\{id}");
+        if apps::describe(&target).is_some() {
+            return open(&target);
+        }
+        let app = by_name(&name);
+        let exe = format!("\\{}.exe", name.to_lowercase());
+        let its = |w: &apps::Identity| app.as_ref().is_some_and(|a| a.id.owns(w)) || w.exe.ends_with(&exe);
+        match (window(&its), &app) {
+            (Some(h), _) => activate(h),
+            (None, Some(a)) => open(&a.target),
+            _ => {}
         }
     }
 }

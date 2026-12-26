@@ -9,6 +9,7 @@ pub mod jump;
 pub mod media;
 pub mod notify;
 pub mod taskbar;
+pub mod toast;
 pub mod tray;
 pub mod weather;
 pub mod wifi;
