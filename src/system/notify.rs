@@ -212,7 +212,8 @@ fn press_real(u: &IUIAutomation, n: usize, name: &str) -> Result<()> {
 }
 
 fn let_it() {
-    if !LET_IT.swap(true, SeqCst) {
+    // Once it has closed nobody would take this back, and the next pop-up would stay in view.
+    if !cloaked(popup()) && !LET_IT.swap(true, SeqCst) {
         let (x, y) = *WANTED.lock().unwrap();
         put(popup(), x, y);
     }
@@ -269,6 +270,11 @@ fn describe(n: &UserNotification) -> Result<Option<Note>> {
     Ok(note(&lines, &name, &id).map(|n| Note { photo: toast::photo(&id, &raw, from.as_ref()), ..n }))
 }
 
+/// The numbers of everything in the notification centre.
+fn ids(l: &UserNotificationListener) -> Result<HashSet<u32>> {
+    l.GetNotificationsAsync(NotificationKinds::Toast)?.get()?.into_iter().map(|n| n.Id()).collect()
+}
+
 /// Everything in the notification centre that is not in `seen`, which is brought up to date.
 fn fresh(l: &UserNotificationListener, seen: &mut HashSet<u32>) -> Result<Vec<Note>> {
     let (mut ids, mut new) = (HashSet::new(), vec![]);
@@ -302,8 +308,10 @@ pub fn start(changed: impl Fn() + Send + 'static) {
         else {
             return;
         };
-        let mut seen = HashSet::new();
-        HIDING.store(fresh(&l, &mut seen).is_ok(), SeqCst); // what is there already is old news
+        // What is there already is old news.
+        let old = ids(&l);
+        HIDING.store(old.is_ok(), SeqCst);
+        let mut seen = old.unwrap_or_default();
         std::thread::spawn(follow);
         let mut shown: Option<Note> = None; // the call or alarm the dock was given
         while let Ok(first) = rx.recv() {
@@ -333,8 +341,8 @@ pub fn start(changed: impl Fn() + Send + 'static) {
                         }
                     }
                     _ => {
-                        shown = None;
-                        if ringing {
+                        // One that is just closing has lost its buttons too: look again first.
+                        if ringing && shown.take().is_none() {
                             let_it();
                         }
                     }
@@ -373,6 +381,7 @@ pub fn start(changed: impl Fn() + Send + 'static) {
                 }
                 asks.extend(rx.try_iter());
             }
+            LET_IT.store(false, SeqCst);
             shown = None;
             if RINGING.swap(false, SeqCst) {
                 changed();
@@ -440,6 +449,28 @@ mod tests {
         assert_eq!(resolve("Hello".into(), ""), "Hello");
         assert_eq!(resolve("ms-resource:TimerDoneText".into(), ""), "");
         assert_eq!(resolve("ms-resource:Nope".into(), "No.Such.Package_1.0.0.0_x64__abc"), "");
+    }
+
+    /// How long each step takes with everything now in the notification centre.
+    #[test]
+    #[ignore]
+    fn notification_speed() {
+        let l = UserNotificationListener::Current().unwrap();
+        for _ in 0..2 {
+            let t = Instant::now();
+            let all = l.GetNotificationsAsync(NotificationKinds::Toast).unwrap().get().unwrap();
+            println!("list of {}: {:?}", all.Size().unwrap(), t.elapsed());
+            let t = Instant::now();
+            let newest = all.into_iter().max_by_key(|n| n.Id().unwrap()).unwrap();
+            println!("ids: {:?}", t.elapsed());
+            let t = Instant::now();
+            let n = describe(&newest).unwrap().unwrap();
+            println!("newest, photo {}: {:?}", n.photo.is_some(), t.elapsed());
+            let t = Instant::now();
+            let h = windows::UI::Notifications::ToastNotificationManager::History().unwrap();
+            let h = h.GetHistoryWithId(&HSTRING::from(&n.aumid)).unwrap();
+            println!("history of {}: {:?}", h.Size().unwrap(), t.elapsed());
+        }
     }
 
     /// Needs the Clock app: cargo test clock_text -- --ignored
